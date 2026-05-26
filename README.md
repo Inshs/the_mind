@@ -5,7 +5,7 @@
 
 본 프로젝트는 미학적인 포커 Felt 스타일 테이블 디자인, 실시간 소켓 통신, 그리고 외부 리소스 다운로드 없이 브라우저 단에서 즉석 신디사이징 연주를 펼치는 **자립형 Web Audio 사운드 엔진**이 탑재된 프리미엄 웹앱입니다.
 
-[![Deploy to Render](https://render.com/images/deploy-to-render.svg)](https://render.com/deploy?repo=https://github.com/ryujiho/the-mind)
+[![Deploy to Render](https://render.com/images/deploy-to-render.svg)](https://render.com/deploy?repo=https://github.com/ryujihos0105/the_mind)
 
 
 ---
@@ -58,7 +58,7 @@
 2. Render.com 회원가입/로그인 완료 시 빌드 및 배포 절차가 완전 자동으로 전개됩니다.
 3. 배포 성공 후 생성되는 고정 주소(예: `https://the-mind-xxxx.onrender.com`)를 친구들에게 공유하여 24시간 언제든 똑같은 주소로 플레이하세요!
 
-[![Deploy to Render](https://render.com/images/deploy-to-render.svg)](https://render.com/deploy?repo=https://github.com/ryujiho/the-mind)
+[![Deploy to Render](https://render.com/images/deploy-to-render.svg)](https://render.com/deploy?repo=https://github.com/ryujihos0105/the_mind)
 
 ### 방법 B: 친구들과 온라인으로 바로 즐기기 (로컬 기기 호스팅 - 윈도우 한정)
 1. 프로젝트 폴더 루트에 있는 **`host.bat`** 파일을 더블클릭하여 실행합니다.
