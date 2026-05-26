@@ -257,9 +257,7 @@ const Sound = (() => {
     if (muted) {
       bgmGain.gain.cancelScheduledValues(ctx.currentTime);
       bgmGain.gain.setValueAtTime(0.0001, ctx.currentTime);
-      sfxGain.gain.value = 0.0001;
     } else {
-      sfxGain.gain.value = 0.6;
       if (bgmOn) bgmGain.gain.linearRampToValueAtTime(0.22, ctx.currentTime + 0.5);
     }
   }
