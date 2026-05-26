@@ -256,6 +256,7 @@ function renderHud() {
     $('troller-names').innerHTML = entries.map(([name, n]) => `<span>${escapeHtml(name)} (${n}회)</span>`).join('');
     trollerBar.removeAttribute('hidden');
   } else {
+    $('troller-names').innerHTML = '';
     trollerBar.setAttribute('hidden', '');
   }
 }
@@ -318,6 +319,7 @@ function renderHand() {
   wrap.innerHTML = '';
   const cards = state.myCards || [];
   const lowest = cards.length ? Math.min(...cards) : null;
+  const canOnlyPlayLowest = cards.length >= 2;
 
   if (cards.length === 0 && state.phase === 'playing') {
     wrap.innerHTML = '<div style="color:var(--text-dim);font-size:.85rem;padding:30px 0;">낼 카드가 없습니다 — 동료를 기다리세요</div>';
@@ -326,10 +328,12 @@ function renderHand() {
 
   cards.forEach((c) => {
     const el = document.createElement('div');
-    el.className = 'card' + (c === lowest ? ' lowest' : '') + (c >= 100 ? ' is-3digit' : '');
+    const isLowest = c === lowest;
+    const isDisabled = canOnlyPlayLowest && !isLowest;
+    el.className = 'card' + (isLowest ? ' lowest' : '') + (c >= 100 ? ' is-3digit' : '') + (isDisabled ? ' disabled' : '');
     el.dataset.v = c;
     el.textContent = c;
-    el.onclick = () => playCard(c, el);
+    el.onclick = () => playCard(c, el, isDisabled);
     wrap.appendChild(el);
   });
 }
@@ -388,6 +392,19 @@ function renderGameOverModal() {
     bodyText = `<p>레벨 <b>${state.level}</b>에서 멈췄습니다.</p><p class="culprit-roast" style="color:var(--danger);font-weight:700;margin-top:14px;word-break:keep-all;">🔥 ${comments[randIdx]}</p>`;
   }
 
+  const counts = state.mistakeCounts || {};
+  const trollers = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  if (trollers.length > 0) {
+    const medals = ['🥇', '🥈', '🥉'];
+    let rank = 0;
+    const rows = trollers.map(([name, n], i) => {
+      if (i > 0 && n < trollers[i - 1][1]) rank = i;
+      const medal = medals[rank] || '💀';
+      return `<div class="troller-row"><span>${medal} ${escapeHtml(name)}</span><span class="troller-count">${n}회</span></div>`;
+    }).join('');
+    bodyText += `<div class="troller-list"><div class="troller-list-title">🔥 트롤 명단</div>${rows}</div>`;
+  }
+
   openModal({
     kind: 'gameover',
     image: 'lose.jpg',
@@ -417,8 +434,19 @@ function renderVictoryModal() {
 }
 
 /* ===================== 액션 ===================== */
-function playCard(card, el) {
+function playCard(card, el, isDisabled) {
   if (handLocked || !state || state.phase !== 'playing') return;
+  if (isDisabled) {
+    const lowest = Math.min(...(state.myCards || []));
+    toast(`⚠️ 최저 카드(${lowest})부터 내야 합니다!`, true, 2200);
+    if (el) {
+      el.classList.remove('warn-shake');
+      void el.offsetWidth;
+      el.classList.add('warn-shake');
+      el.addEventListener('animationend', () => el.classList.remove('warn-shake'), { once: true });
+    }
+    return;
+  }
   handLocked = true;
   Sound.card();
   if (el) el.classList.add('playing');
@@ -449,6 +477,7 @@ socket.on('notify', (d) => {
       break;
     case 'game-start':
       banner('게임 시작', 'success');
+      clearChat();
       break;
     case 'card-played':
       pendingPileFx = 'flash';
@@ -495,6 +524,84 @@ socket.on('notify', (d) => {
 });
 
 socket.on('disconnect', () => toast('서버와 연결이 끊겼습니다.', true, 5000));
+
+/* ===================== 채팅 ===================== */
+let chatOpen = false;
+let chatUnread = 0;
+
+function clearChat() {
+  $('chat-messages').innerHTML = '';
+  chatUnread = 0;
+  updateChatBadge();
+}
+
+function showChatBubble(pid, text) {
+  const seat = document.querySelector(`.seat[data-pid="${pid}"]`);
+  if (!seat) return;
+  const old = seat.querySelector('.chat-bubble');
+  if (old) old.remove();
+  const el = document.createElement('div');
+  el.className = 'chat-bubble';
+  el.textContent = text.length > 22 ? text.slice(0, 22) + '…' : text;
+  seat.appendChild(el);
+  setTimeout(() => el.remove(), 3600);
+}
+
+function setChatOpen(open) {
+  chatOpen = open;
+  const panel = $('chat-panel');
+  if (open) {
+    panel.removeAttribute('hidden');
+    chatUnread = 0;
+    updateChatBadge();
+    $('chat-messages').scrollTop = $('chat-messages').scrollHeight;
+    $('chat-input').focus();
+  } else {
+    panel.setAttribute('hidden', '');
+  }
+}
+
+function updateChatBadge() {
+  const badge = $('chat-badge');
+  if (!chatOpen && chatUnread > 0) {
+    badge.textContent = chatUnread > 9 ? '9+' : chatUnread;
+    badge.removeAttribute('hidden');
+  } else {
+    badge.setAttribute('hidden', '');
+  }
+}
+
+function appendChatMsg({ name, id, text }) {
+  const wrap = $('chat-messages');
+  const el = document.createElement('div');
+  el.className = 'chat-msg' + (id === myId ? ' is-me' : '');
+  el.innerHTML = `<span class="chat-name">${escapeHtml(name)}</span><span class="chat-text">${escapeHtml(text)}</span>`;
+  wrap.appendChild(el);
+  wrap.scrollTop = wrap.scrollHeight;
+}
+
+function sendChatMessage() {
+  const input = $('chat-input');
+  const text = input.value.trim();
+  if (!text) return;
+  socket.emit('chat-message', { text });
+  input.value = '';
+  input.focus();
+}
+
+socket.on('chat-message', (d) => {
+  appendChatMsg(d);
+  showChatBubble(d.id, d.text);
+  if (!chatOpen) {
+    chatUnread++;
+    updateChatBadge();
+  }
+});
+
+$('btn-chat-toggle').onclick = () => setChatOpen(!chatOpen);
+$('btn-chat-close').onclick = () => setChatOpen(false);
+$('btn-chat-send').onclick = sendChatMessage;
+$('chat-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') sendChatMessage(); });
 
 socket.on('emoji', ({ playerId, emoji }) => {
   showFloatEmoji(playerId, emoji);
@@ -603,24 +710,70 @@ $('btn-card-up').onclick = () => {
   socket.emit('set-max-card', { maxCard: CARD_LIMITS[idx] });
 };
 
+$('btn-hardcore-info').onclick = () => {
+  openModal({
+    kind: 'rules',
+    icon: '💀',
+    title: '하드코어 모드',
+    body: `
+      <div class="modal-rules">
+        <p>실수 시 <b>배제되는 카드 수만큼 목숨이 차감</b>됩니다.</p>
+        <h3>일반 모드</h3>
+        <p>잘못된 카드를 내면 더 낮은 카드가 몇 장이든 <b>목숨 -1</b>.</p>
+        <h3>하드코어 모드 💀</h3>
+        <p>잘못된 카드를 내면 배제되는 카드 1장당 <b>목숨 -1</b>씩 차감.</p>
+        <p style="color:var(--danger);font-weight:700;margin-top:10px;">예시: 더 낮은 카드가 3장 → 목숨 -3!</p>
+      </div>
+    `,
+    actions: [{ label: '확인', onClick: () => closeModal() }],
+  });
+};
+
 $('btn-hardcore-toggle').onclick = () => {
   if (!state || !state.roomId) return;
   socket.emit('set-hardcore', { enabled: !state.hardcore });
 };
 
-$('btn-game-menu').onclick = () => {
+function openMenuModal() {
+  const bgmOff = Sound.isBGMMuted();
+  const sfxOff = Sound.isSFXMuted();
   openModal({
     kind: 'menu',
     icon: '⚙️',
     title: '메뉴',
-    body: '',
+    body: `
+      <div class="menu-sound">
+        <div class="menu-sound-row">
+          <span class="menu-sound-label">배경음악</span>
+          <button class="btn btn-mini menu-sound-btn${bgmOff ? ' off' : ''}" id="menu-bgm-btn">${bgmOff ? '🔇 OFF' : '🎵 ON'}</button>
+        </div>
+        <div class="menu-sound-row">
+          <span class="menu-sound-label">효과음</span>
+          <button class="btn btn-mini menu-sound-btn${sfxOff ? ' off' : ''}" id="menu-sfx-btn">${sfxOff ? '🔇 OFF' : '🔊 ON'}</button>
+        </div>
+      </div>
+    `,
     actions: [
       { label: '게임 방법', style: 'btn-outline', onClick: () => showRules() },
       { label: '방 나가기', style: 'btn-outline', onClick: () => { socket.emit('leave-room'); closeModal(); show('landing'); } },
       { label: '닫기', style: 'btn-text', onClick: () => closeModal() },
     ],
   });
-};
+  $('menu-bgm-btn').onclick = () => {
+    const off = Sound.toggleBGM();
+    const btn = $('menu-bgm-btn');
+    btn.textContent = off ? '🔇 OFF' : '🎵 ON';
+    btn.classList.toggle('off', off);
+  };
+  $('menu-sfx-btn').onclick = () => {
+    const off = Sound.toggleSFX();
+    const btn = $('menu-sfx-btn');
+    btn.textContent = off ? '🔇 OFF' : '🔊 ON';
+    btn.classList.toggle('off', off);
+  };
+}
+
+$('btn-game-menu').onclick = () => openMenuModal();
 
 function showRules() {
   openModal({
@@ -649,7 +802,7 @@ function showRules() {
 }
 
 /* ===================== 사운드 & 이모티콘 ===================== */
-const EMOJIS = ['👍', '🛌', '😮', '❔', '🔥', '🙅‍♂️', '🤔', '😎', '🤏', '🫸', '🖕', '🍌', '😐'];
+const EMOJIS = ['👍', '☝️', '✌️', '😴', '😮', '❔', '🔥', '🙅‍♂️', '🤔', '😎', '🤏', '🫸', '🖕', '🍌', '😐'];
 const emojiTray = $('emoji-tray');
 EMOJIS.forEach((e) => {
   const b = document.createElement('button');
@@ -669,11 +822,6 @@ $('btn-emoji-toggle').onclick = () => {
   }
 };
 
-$('btn-sound').onclick = () => {
-  Sound.unlock();
-  const muted = Sound.toggleMute();
-  $('btn-sound').textContent = muted ? '🔇' : '🔊';
-};
 
 // 브라우저 자동재생 정책: 첫 사용자 입력에서 오디오 컨텍스트 활성화
 document.addEventListener('pointerdown', () => Sound.unlock(), { once: true });

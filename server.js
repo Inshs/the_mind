@@ -16,13 +16,13 @@ const rooms = new Map();
 const GAME_CONFIG = {
   2: { maxLevels: 12, lives: 2, shurikens: 1, lifeBonus: [3, 6, 9], shurikenBonus: [2, 5, 8] },
   3: { maxLevels: 10, lives: 3, shurikens: 1, lifeBonus: [3, 6, 9], shurikenBonus: [2, 5, 8] },
-  4: { maxLevels: 8,  lives: 4, shurikens: 1, lifeBonus: [3, 6],    shurikenBonus: [2, 5, 8] },
-  5: { maxLevels: 7,  lives: 4, shurikens: 1, lifeBonus: [3, 6],    shurikenBonus: [2, 4, 6] },
-  6: { maxLevels: 6,  lives: 5, shurikens: 1, lifeBonus: [3, 5],    shurikenBonus: [2, 4] },
+  4: { maxLevels: 8, lives: 4, shurikens: 1, lifeBonus: [3, 6], shurikenBonus: [2, 5, 8] },
+  5: { maxLevels: 7, lives: 4, shurikens: 1, lifeBonus: [3, 6], shurikenBonus: [2, 4, 6] },
+  6: { maxLevels: 6, lives: 5, shurikens: 1, lifeBonus: [3, 5], shurikenBonus: [2, 4] },
 };
 const MAX_LIVES = 6;
 const MAX_SHURIKENS = 4;
-const ALLOWED_EMOJIS = ['👍', '🛌', '😮', '❔', '🔥', '🙅‍♂️', '🤔', '😎', '🤏', '🫸', '🖕', '🍌', '😐'];
+const ALLOWED_EMOJIS = ['👍', '☝️', '✌️', '😴', '😮', '❔', '🔥', '🙅‍♂️', '🤔', '😎', '🤏', '🫸', '🖕', '🍌', '😐'];
 
 function config(n) {
   return GAME_CONFIG[n] || GAME_CONFIG[6];
@@ -235,6 +235,14 @@ io.on('connection', (socket) => {
     const me = room.players.find((p) => p.id === socket.id);
     if (!me || !me.cards.includes(card)) return;
 
+    // 2장 이상 보유 시 최저 카드만 낼 수 있음
+    if (me.cards.length >= 2) {
+      const myLowest = Math.min(...me.cards);
+      if (card !== myLowest) {
+        return socket.emit('error-msg', `최저 카드(${myLowest})부터 내야 합니다!`);
+      }
+    }
+
     // 손에서 제거 후 더미에 올림
     me.cards = me.cards.filter((c) => c !== card);
     room.pile.push(card);
@@ -354,6 +362,7 @@ io.on('connection', (socket) => {
 
     // 끊긴 플레이어 정리
     room.players = room.players.filter((p) => p.connected);
+    room.mistakeCounts = {};
     if (room.players.length < 2) {
       room.phase = 'lobby';
       broadcast(room);
@@ -366,8 +375,8 @@ io.on('connection', (socket) => {
     room.livesPeak = cfg.lives;
     room.shurikensPeak = cfg.shurikens;
     room.level = room.startLevel || 1;
-    room.mistakeCounts = {};
     dealCards(room);
+    io.to(room.id).emit('notify', { type: 'game-start', message: '게임 시작! 집중하세요.' });
     broadcast(room);
   });
 
@@ -381,8 +390,19 @@ io.on('connection', (socket) => {
     room.shurikenVotes = new Set();
     room.readyVotes = new Set();
     room.culprit = null;
+    room.mistakeCounts = {};
     for (const p of room.players) p.cards = [];
     broadcast(room);
+  });
+
+  socket.on('chat-message', ({ text }) => {
+    const room = findRoom(socket.id);
+    if (!room) return;
+    const me = room.players.find((p) => p.id === socket.id);
+    if (!me) return;
+    const msg = (text || '').trim().slice(0, 100);
+    if (!msg) return;
+    io.to(room.id).emit('chat-message', { name: me.name, id: me.id, text: msg });
   });
 
   socket.on('send-emoji', ({ emoji }) => {
@@ -416,7 +436,7 @@ io.on('connection', (socket) => {
     const allowed = [100, 150, 200];
     const target = allowed.includes(maxCard) ? maxCard : 100;
     room.maxCardVal = target;
-    
+
     // 시작 레벨 유효성 검증 재시행 (시작 레벨 장수가 카드 범위보다 클 수 없음 방지)
     const cfg = config(room.players.length);
     const maxLvl = cfg.maxLevels;

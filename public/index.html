@@ -90,7 +90,7 @@
 
         <!-- 하드코어 모드 토글 -->
         <div class="lobby-opt-row">
-          <span class="opt-label">하드코어 💀</span>
+          <span class="opt-label">하드코어 💀<button class="btn-info" id="btn-hardcore-info" title="하드코어 모드란?">?</button></span>
           <button class="btn btn-mini opt-toggle" id="btn-hardcore-toggle">OFF</button>
         </div>
       </div>
@@ -119,8 +119,8 @@
         <span class="hud-label">표창</span>
         <div class="pips" id="hud-shurikens"></div>
       </div>
-      <button class="btn btn-mini hud-sound" id="btn-sound" title="소리 켜기/끄기">🔊</button>
       <button class="btn btn-mini hud-menu" id="btn-game-menu">메뉴</button>
+      <button class="btn btn-mini btn-chat-toggle" id="btn-chat-toggle" title="채팅">💬<span class="chat-badge" id="chat-badge" hidden>0</span></button>
     </header>
 
     <div class="troller-bar" id="troller-bar" hidden>
@@ -140,6 +140,18 @@
             </div>
           </div>
         </div>
+      </div>
+    </div>
+
+    <div class="chat-panel" id="chat-panel" hidden>
+      <div class="chat-header">
+        <span>채팅</span>
+        <button class="chat-close" id="btn-chat-close">✕</button>
+      </div>
+      <div class="chat-messages" id="chat-messages"></div>
+      <div class="chat-input-row">
+        <input type="text" id="chat-input" placeholder="메시지 입력…" maxlength="100" autocomplete="off" />
+        <button class="btn btn-mini" id="btn-chat-send">전송</button>
       </div>
     </div>
 

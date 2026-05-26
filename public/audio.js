@@ -3,7 +3,8 @@
 const Sound = (() => {
   let ctx = null;
   let master, bgmGain, sfxGain;
-  let muted = false;
+  let bgmMuted = false;
+  let sfxMuted = false;
   let bgmOn = false;
   let schedulerId = null;
   let step = 0;
@@ -168,7 +169,7 @@ const Sound = (() => {
     step = 0;
     nextNoteTime = ctx.currentTime + 0.06;
     schedulerId = setInterval(scheduler, 25);
-    if (!muted) bgmGain.gain.linearRampToValueAtTime(0.22, ctx.currentTime + 1.2);
+    if (!bgmMuted) bgmGain.gain.linearRampToValueAtTime(0.22, ctx.currentTime + 1.2);
   }
   function stopBGM() {
     if (!bgmOn) return;
@@ -251,19 +252,26 @@ const Sound = (() => {
   // UI 클릭
   function click() { blip(880, 0.04, 'square', 0.14); }
 
-  function setMuted(m) {
-    muted = m;
-    if (!ctx) return;
-    if (muted) {
+  function toggleBGM() {
+    bgmMuted = !bgmMuted;
+    if (!ctx) return bgmMuted;
+    if (bgmMuted) {
       bgmGain.gain.cancelScheduledValues(ctx.currentTime);
       bgmGain.gain.setValueAtTime(0.0001, ctx.currentTime);
     } else {
       if (bgmOn) bgmGain.gain.linearRampToValueAtTime(0.22, ctx.currentTime + 0.5);
     }
+    return bgmMuted;
   }
-  function toggleMute() { setMuted(!muted); return muted; }
-  function isMuted() { return muted; }
+  function toggleSFX() {
+    sfxMuted = !sfxMuted;
+    if (!ctx) return sfxMuted;
+    sfxGain.gain.setValueAtTime(sfxMuted ? 0.0001 : 0.6, ctx.currentTime);
+    return sfxMuted;
+  }
+  function isBGMMuted() { return bgmMuted; }
+  function isSFXMuted() { return sfxMuted; }
 
-  return { unlock, startBGM, stopBGM, toggleMute, isMuted, setMuted,
+  return { unlock, startBGM, stopBGM, toggleBGM, toggleSFX, isBGMMuted, isSFXMuted,
     card, mistake, level, shuriken, emoji, victory, gameover, click };
 })();
