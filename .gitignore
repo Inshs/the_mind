@@ -4,4 +4,5 @@ bots-hands.json
 .system_generated/
 .gemini/
 ChatGPT Image*.png
+cloudflared.exe
 
