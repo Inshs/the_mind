@@ -22,7 +22,7 @@ const GAME_CONFIG = {
 };
 const MAX_LIVES = 6;
 const MAX_SHURIKENS = 4;
-const ALLOWED_EMOJIS = ['👍', '😂', '😮', '😱', '🔥', '🎉', '🤔', '😎', '🤏', '🤚', '🖕', '🍌', '😐'];
+const ALLOWED_EMOJIS = ['👍', '🛌', '😮', '❔', '🔥', '🙅‍♂️', '🤔', '😎', '🤏', '🫸', '🖕', '🍌', '😐'];
 
 function config(n) {
   return GAME_CONFIG[n] || GAME_CONFIG[6];
@@ -87,6 +87,7 @@ function publicState(room, forId) {
     pileCount: room.pile.length,
     lastPlayedBy: room.lastPlayedBy,
     culprit: room.culprit || null,
+    mistakeCounts: room.mistakeCounts || {},
     startLevel: room.startLevel || 1,
     maxCardVal: room.maxCardVal || 100,
     hardcore: room.hardcore || false,
@@ -150,6 +151,13 @@ function checkLevelEnd(room) {
       nextLevel: room.level + 1,
       ...bonus,
     });
+    setTimeout(() => {
+      if (room.phase !== 'level-complete') return;
+      room.level += 1;
+      dealCards(room);
+      io.to(room.id).emit('notify', { type: 'next-level', message: `레벨 ${room.level} 시작!` });
+      broadcast(room);
+    }, 1500);
   }
 }
 
@@ -175,6 +183,7 @@ io.on('connection', (socket) => {
       startLevel: 1,
       maxCardVal: 100,
       hardcore: false,
+      mistakeCounts: {},
     };
     rooms.set(roomId, room);
     socket.join(roomId);
@@ -214,6 +223,7 @@ io.on('connection', (socket) => {
     room.livesPeak = cfg.lives;
     room.shurikensPeak = cfg.shurikens;
     room.level = room.startLevel || 1;
+    room.mistakeCounts = {};
     dealCards(room);
     io.to(room.id).emit('notify', { type: 'game-start', message: '게임 시작! 집중하세요.' });
     broadcast(room);
@@ -242,6 +252,7 @@ io.on('connection', (socket) => {
     if (lower.length > 0) {
       const damage = room.hardcore ? lower.length : 1;
       room.lives -= damage;
+      room.mistakeCounts[me.name] = (room.mistakeCounts[me.name] || 0) + 1;
       // 낸 카드보다 작은 카드는 전원 버림
       for (const p of room.players) p.cards = p.cards.filter((c) => c >= card);
       lower.sort((a, b) => a.card - b.card);
@@ -296,34 +307,23 @@ io.on('connection', (socket) => {
     const need = activePlayers(room).filter((p) => p.cards.length > 0).length;
     if (room.shurikenVotes.size >= need && need > 0) {
       room.shurikens -= 1;
-      
-      let lowestPlayer = null;
-      let lowestCard = Infinity;
 
+      // 공식 룰: 각 플레이어가 자신의 최저 카드를 1장씩 버림
+      const discarded = [];
       for (const p of room.players) {
         if (p.cards.length > 0) {
-          const pLowest = Math.min(...p.cards);
-          if (pLowest < lowestCard) {
-            lowestCard = pLowest;
-            lowestPlayer = p;
-          }
+          const lowestCard = Math.min(...p.cards);
+          p.cards = p.cards.filter((c) => c !== lowestCard);
+          discarded.push({ player: p.name, card: lowestCard });
         }
-      }
-
-      const discarded = [];
-      if (lowestPlayer) {
-        lowestPlayer.cards = lowestPlayer.cards.filter((c) => c !== lowestCard);
-        discarded.push({ player: lowestPlayer.name, card: lowestCard });
-        room.pile.push(lowestCard);
-        room.topCard = lowestCard;
-        room.lastPlayedBy = '표창';
       }
 
       room.shurikenVotes = new Set();
 
+      const discardSummary = discarded.map((d) => `${d.player}:${d.card}`).join(', ');
       io.to(room.id).emit('notify', {
         type: 'shuriken',
-        message: `🌟 표창 사용! 가장 낮은 카드 ${lowestCard}을(를) 찾아 버렸습니다.`,
+        message: `🌟 표창 사용! 각자 최저 카드를 버렸습니다 (${discardSummary})`,
         discarded,
         shurikensLeft: room.shurikens,
       });
@@ -366,6 +366,7 @@ io.on('connection', (socket) => {
     room.livesPeak = cfg.lives;
     room.shurikensPeak = cfg.shurikens;
     room.level = room.startLevel || 1;
+    room.mistakeCounts = {};
     dealCards(room);
     broadcast(room);
   });

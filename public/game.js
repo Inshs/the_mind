@@ -248,6 +248,16 @@ function renderHud() {
     const pips = shur.querySelectorAll('.pip.shuriken');
     if (pips[state.shurikens - 1]) pips[state.shurikens - 1].classList.add('pop');
   }
+
+  const trollerBar = $('troller-bar');
+  const counts = state.mistakeCounts || {};
+  const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  if (entries.length > 0) {
+    $('troller-names').innerHTML = entries.map(([name, n]) => `<span>${escapeHtml(name)} (${n}회)</span>`).join('');
+    trollerBar.removeAttribute('hidden');
+  } else {
+    trollerBar.setAttribute('hidden', '');
+  }
 }
 
 function renderSeats() {
@@ -269,7 +279,6 @@ function renderSeats() {
     const miniCards = '<span class="mini-card"></span>'.repeat(Math.min(p.cardCount, 5));
     let votes = '';
     if (p.shurikenVote) votes += '<span class="seat-vote shuriken">★</span>';
-    if (p.readyVote) votes += '<span class="seat-vote ready">✓</span>';
 
     el.innerHTML = `
       <div class="seat-avatar">${initials(p.name)}${p.isHost ? '<span class="host-dot">★</span>' : ''}</div>
@@ -317,7 +326,7 @@ function renderHand() {
 
   cards.forEach((c) => {
     const el = document.createElement('div');
-    el.className = 'card' + (c === lowest ? ' lowest' : '');
+    el.className = 'card' + (c === lowest ? ' lowest' : '') + (c >= 100 ? ' is-3digit' : '');
     el.dataset.v = c;
     el.textContent = c;
     el.onclick = () => playCard(c, el);
@@ -339,31 +348,14 @@ function renderShurikenButton() {
 
 /* ===================== 레벨 완료 / 게임오버 / 승리 모달 ===================== */
 function renderLevelCompleteModal() {
-  const allReady = state.readyVoteCount;
-  const total = state.playerCount;
-  const me = state.players.find((p) => p.id === myId);
-  const iReady = !!me?.readyVote;
-
-  const body = `
-    <p>다음 레벨: <b>레벨 ${state.level + 1}</b></p>
-    <p class="ready-status">${allReady} / ${total} 명 준비 완료</p>
-  `;
   if (modalKind !== 'level-complete') {
     openModal({
       kind: 'level-complete',
       image: 'win.jpg',
       title: `레벨 ${state.level} 클리어!`,
-      body,
-      actions: [{ label: iReady ? '준비 완료 ✓' : '준비 완료', onClick: () => socket.emit('ready-next') }],
+      body: `<p><b>레벨 ${state.level + 1}</b></p>`,
+      actions: [],
     });
-  } else {
-    $('modal-body').innerHTML = body;
-    const btn = $('modal-actions').querySelector('button');
-    if (btn) {
-      btn.textContent = iReady ? '준비 완료 ✓' : '준비 완료';
-      btn.disabled = iReady;
-      btn.className = 'btn ' + (iReady ? 'btn-outline' : 'btn-gold');
-    }
   }
 }
 
@@ -657,7 +649,7 @@ function showRules() {
 }
 
 /* ===================== 사운드 & 이모티콘 ===================== */
-const EMOJIS = ['👍', '😂', '😮', '😱', '🔥', '🎉', '🤔', '😎', '🤏', '🤚', '🖕', '🍌', '😐'];
+const EMOJIS = ['👍', '🛌', '😮', '❔', '🔥', '🙅‍♂️', '🤔', '😎', '🤏', '🫸', '🖕', '🍌', '😐'];
 const emojiTray = $('emoji-tray');
 EMOJIS.forEach((e) => {
   const b = document.createElement('button');
@@ -666,7 +658,6 @@ EMOJIS.forEach((e) => {
   b.onclick = () => {
     socket.emit('send-emoji', { emoji: e });
     Sound.emoji();
-    emojiTray.hidden = true;
   };
   emojiTray.appendChild(b);
 });
@@ -686,6 +677,80 @@ $('btn-sound').onclick = () => {
 
 // 브라우저 자동재생 정책: 첫 사용자 입력에서 오디오 컨텍스트 활성화
 document.addEventListener('pointerdown', () => Sound.unlock(), { once: true });
+
+/* ===================== 카드 스타버스트 배경 (Canvas) ===================== */
+function makeStarburstBg(w, h) {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const cv = document.createElement('canvas');
+  cv.width = w * dpr;
+  cv.height = h * dpr;
+  const c = cv.getContext('2d');
+  c.scale(dpr, dpr);
+
+  const cx = w / 2;
+  const cy = h * 0.52;
+  const maxR = Math.hypot(w, h);
+
+  // 검은 배경
+  c.fillStyle = '#020108';
+  c.fillRect(0, 0, w, h);
+
+  // 광선 (lighter 합성 — 겹칠수록 밝아짐)
+  const RAYS = 48;
+  c.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < RAYS; i++) {
+    const a = (i / RAYS) * Math.PI * 2;
+    const x2 = cx + Math.cos(a) * maxR;
+    const y2 = cy + Math.sin(a) * maxR;
+    const g = c.createLinearGradient(cx, cy, x2, y2);
+    g.addColorStop(0.00, 'rgba(255,250,200,0.36)');
+    g.addColorStop(0.08, 'rgba(210,230,255,0.17)');
+    g.addColorStop(0.25, 'rgba(130,155,255,0.07)');
+    g.addColorStop(0.55, 'rgba(60,75,200,0.02)');
+    g.addColorStop(1.00, 'rgba(0,0,0,0)');
+    c.strokeStyle = g;
+    c.lineWidth = (2 * Math.PI * Math.min(w, h) * 0.40) / RAYS;
+    c.beginPath();
+    c.moveTo(cx, cy);
+    c.lineTo(x2, y2);
+    c.stroke();
+  }
+
+  // 메인 글로우 — 밝은 영역을 넓게
+  c.globalCompositeOperation = 'source-over';
+  const r1 = Math.min(w, h) * 0.78;
+  const grd = c.createRadialGradient(cx, cy, 0, cx, cy, r1);
+  grd.addColorStop(0.00, 'rgba(255,255,240,1.0)');
+  grd.addColorStop(0.06, 'rgba(255,255,245,0.98)');
+  grd.addColorStop(0.16, 'rgba(230,242,255,0.92)');
+  grd.addColorStop(0.30, 'rgba(190,215,255,0.75)');
+  grd.addColorStop(0.46, 'rgba(100,135,255,0.40)');
+  grd.addColorStop(0.62, 'rgba(20,28,90,0.18)');
+  grd.addColorStop(0.80, 'rgba(4,3,14,0.07)');
+  grd.addColorStop(1.00, 'rgba(0,0,0,0)');
+  c.fillStyle = grd;
+  c.fillRect(0, 0, w, h);
+
+  // 넓은 핫스팟 (숫자 뒤를 환하게)
+  const r2 = Math.min(w, h) * 0.32;
+  const hot = c.createRadialGradient(cx, cy, 0, cx, cy, r2);
+  hot.addColorStop(0.0, 'rgba(255,255,255,1.0)');
+  hot.addColorStop(0.3, 'rgba(255,255,250,0.90)');
+  hot.addColorStop(0.6, 'rgba(240,248,255,0.55)');
+  hot.addColorStop(1.0, 'rgba(200,220,255,0)');
+  c.fillStyle = hot;
+  c.fillRect(0, 0, w, h);
+
+  return cv.toDataURL('image/jpeg', 0.92);
+}
+
+(function initCardBgs() {
+  const handBg  = makeStarburstBg(68, 96);
+  const pileBg  = makeStarburstBg(92, 130);
+  const root    = document.documentElement.style;
+  root.setProperty('--card-bg',      `url("${handBg}")`);
+  root.setProperty('--pile-card-bg', `url("${pileBg}")`);
+}());
 
 // 시작 화면
 show('landing');

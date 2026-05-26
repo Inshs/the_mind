@@ -3,3 +3,5 @@ bots-hands.json
 .claude/
 .system_generated/
 .gemini/
+ChatGPT Image*.png
+

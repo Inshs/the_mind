@@ -3,28 +3,21 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#0a3d2e" />
+  <meta name="theme-color" content="#1c1838" />
   <title>The Mind · 더 마인드</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Jua&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <!-- ===== 랜딩 ===== -->
   <section id="screen-landing" class="screen is-active">
-    <div class="landing">
-      <div class="logo">
-        <div class="logo-mark">🧠</div>
-        <h1 class="logo-title">THE MIND</h1>
-        <p class="logo-sub">더 마인드</p>
-        <p class="logo-tag">말은 필요 없다. 마음으로 통하라.</p>
-      </div>
-      <div class="menu">
-        <button class="btn btn-gold" id="btn-go-create">방 만들기</button>
-        <button class="btn btn-outline" id="btn-go-join">방 참가하기</button>
-        <button class="btn btn-text" id="btn-go-rules">게임 방법</button>
-      </div>
+    <img class="landing-img" src="logo.png" alt="The Mind" />
+    <div class="landing-menu">
+      <button class="btn btn-gold" id="btn-go-create">방 만들기</button>
+      <button class="btn btn-outline" id="btn-go-join">방 참가하기</button>
+      <button class="btn btn-text" id="btn-go-rules">게임 방법</button>
     </div>
   </section>
 
@@ -74,31 +67,31 @@
       <div class="lobby-players" id="lobby-players"></div>
 
       <!-- 시작 옵션 조절 영역 (시작 레벨, 카드 범위) -->
-      <div class="lobby-options-wrap" id="lobby-options-wrap" style="background:rgba(0,0,0,0.18); border-radius:12px; padding:15px; margin: 15px 0; border:1px solid rgba(255,255,255,0.05); display:flex; flex-direction:column; gap:12px;">
+      <div class="lobby-options" id="lobby-options-wrap">
         <!-- 시작 레벨 조절 -->
-        <div style="display:flex; align-items:center; justify-content:space-between; width:100%;">
-          <span style="font-size:0.9rem; color:var(--text-dim); font-weight:700;">시작 레벨</span>
-          <div style="display:flex; align-items:center; gap:8px;">
-            <button class="btn btn-mini" id="btn-level-down" style="padding:4px 12px; font-weight:900; font-size:1.1rem; line-height:1;">-</button>
-            <span id="lobby-start-level-val" style="font-size:1.25rem; font-weight:700; color:var(--gold); min-width:24px; text-align:center;">1</span>
-            <button class="btn btn-mini" id="btn-level-up" style="padding:4px 12px; font-weight:900; font-size:1.1rem; line-height:1;">+</button>
+        <div class="lobby-opt-row">
+          <span class="opt-label">시작 레벨</span>
+          <div class="opt-stepper">
+            <button class="btn btn-mini opt-step-btn" id="btn-level-down">-</button>
+            <span class="opt-val level" id="lobby-start-level-val">1</span>
+            <button class="btn btn-mini opt-step-btn" id="btn-level-up">+</button>
           </div>
         </div>
-        
+
         <!-- 카드 최대값 조절 -->
-        <div style="display:flex; align-items:center; justify-content:space-between; width:100%;">
-          <span style="font-size:0.9rem; color:var(--text-dim); font-weight:700;">카드 범위</span>
-          <div style="display:flex; align-items:center; gap:8px;">
-            <button class="btn btn-mini" id="btn-card-down" style="padding:4px 12px; font-weight:900; font-size:1.1rem; line-height:1;">-</button>
-            <span id="lobby-max-card-val" style="font-size:1.15rem; font-weight:700; color:var(--gold); min-width:44px; text-align:center;">100</span>
-            <button class="btn btn-mini" id="btn-card-up" style="padding:4px 12px; font-weight:900; font-size:1.1rem; line-height:1;">+</button>
+        <div class="lobby-opt-row">
+          <span class="opt-label">카드 범위</span>
+          <div class="opt-stepper">
+            <button class="btn btn-mini opt-step-btn" id="btn-card-down">-</button>
+            <span class="opt-val card" id="lobby-max-card-val">100</span>
+            <button class="btn btn-mini opt-step-btn" id="btn-card-up">+</button>
           </div>
         </div>
-        
+
         <!-- 하드코어 모드 토글 -->
-        <div style="display:flex; align-items:center; justify-content:space-between; width:100%;">
-          <span style="font-size:0.9rem; color:var(--text-dim); font-weight:700;">하드코어 💀</span>
-          <button class="btn btn-mini" id="btn-hardcore-toggle" style="padding:6px 18px; font-weight:700; font-size:0.9rem; line-height:1;">OFF</button>
+        <div class="lobby-opt-row">
+          <span class="opt-label">하드코어 💀</span>
+          <button class="btn btn-mini opt-toggle" id="btn-hardcore-toggle">OFF</button>
         </div>
       </div>
 
@@ -129,6 +122,11 @@
       <button class="btn btn-mini hud-sound" id="btn-sound" title="소리 켜기/끄기">🔊</button>
       <button class="btn btn-mini hud-menu" id="btn-game-menu">메뉴</button>
     </header>
+
+    <div class="troller-bar" id="troller-bar" hidden>
+      <span class="troller-label">🔥트롤자 명단 :</span>
+      <span class="troller-names" id="troller-names"></span>
+    </div>
 
     <div class="table-wrap">
       <div class="poker-table">
